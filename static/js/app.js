@@ -9,6 +9,9 @@ const heroDesc = document.getElementById("js-hero-desc");
 const heroPrice = document.getElementById("js-hero-price");
 const heroCta = document.getElementById("js-hero-cta");
 const heroReadMore = document.getElementById("js-hero-readmore");
+const heroSliderEl = document.getElementById("js-hero-slider");
+const heroTrack = heroSliderEl?.querySelector("[data-slider-track]");
+const heroDots = heroSliderEl?.querySelector("[data-slider-dots]");
 
 const tilesSliderEl = document.getElementById("js-tiles-slider");
 const tilesTrack = document.getElementById("js-tiles-track");
@@ -17,9 +20,11 @@ const FALLBACK_IMG =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='360' viewBox='0 0 600 360'%3E%3Crect width='600' height='360' fill='%230e4756'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='20'%3EVacation Stay%3C/text%3E%3C/svg%3E";
 
 const destinationCache = new Map();
+const seedMetaBySlug = new Map();
 let debounceTimer = null;
 let activeFetchController = null;
 let mobileTilesSlider = null;
+let heroSliderInstance = null;
 
 function escapeHTML(str) {
   return String(str ?? "")
@@ -30,6 +35,15 @@ function escapeHTML(str) {
     .replaceAll("'", "&#39;");
 }
 
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 function normalizeLocationSlug(rawSlug) {
   if (!rawSlug) return "";
   const decoded = decodeURIComponent(String(rawSlug)).trim().toLowerCase();
@@ -37,19 +51,28 @@ function normalizeLocationSlug(rawSlug) {
   return parts.length > 0 ? parts[parts.length - 1] : decoded;
 }
 
-function buildImageServiceUrl(baseUrl, featureImage, size = "400x260", fallback = FALLBACK_IMG) {
-  const base = String(baseUrl || "").trim().replace(/\/+$/, "");
-  const img = String(featureImage || "").trim().replace(/^\/+/, "");
-  const sz = String(size || "400x260").trim().replace(/^\/+|\/+$/g, "");
+function resolveAssetOrCdnUrl(baseUrl, rawPath, size = "400x260", fallback = FALLBACK_IMG) {
+  const img = String(rawPath || "").trim();
+  if (!img) return fallback;
 
-  if (!base || !img) return fallback;
-  if (img.startsWith("http://") || img.startsWith("https://")) return img;
-  if (img.length > 260) return fallback;
-
-  if (img.toLowerCase().endsWith("jpg")) {
-    return `${base}/${sz}/${img}`;
+  if (img.startsWith("http://") || img.startsWith("https://") || img.startsWith("data:")) {
+    return img;
   }
-  return `${base}/jpg/${sz}/${img}`;
+
+  const withoutLeadingSlash = img.replace(/^\/+/, "");
+  if (withoutLeadingSlash.startsWith("static/")) {
+    return `/${withoutLeadingSlash}`;
+  }
+
+  const base = String(baseUrl || "").trim().replace(/\/+$/, "");
+  const sz = String(size || "400x260").trim().replace(/^\/+|\/+$/g, "");
+  if (!base) return `/static/${withoutLeadingSlash}`;
+  if (withoutLeadingSlash.length > 260) return fallback;
+
+  if (withoutLeadingSlash.toLowerCase().endsWith("jpg")) {
+    return `${base}/${sz}/${withoutLeadingSlash}`;
+  }
+  return `${base}/jpg/${sz}/${withoutLeadingSlash}`;
 }
 
 function renderShimmer() {
@@ -93,43 +116,48 @@ function ensureViewAllLink(viewAllURL, locationLabel) {
   `;
 }
 
-function applyHeroFromAPI(dest, slideEl, fallbackSlug, fallbackLocation, activeBase = imageServiceBase) {
-  if (!dest || typeof dest !== "object") return;
+function applySeedOrHeroData(meta, slideEl, fallbackSlug, fallbackLocation, activeBase = imageServiceBase) {
+  if (!meta || typeof meta !== "object") return;
 
-  const location = dest.location || fallbackLocation || "";
-  const title = dest.title || (location ? `Explore ${location}` : "Featured Destination");
-  const description = dest.description || "";
-  const anchorSlug = normalizeLocationSlug(dest.slug || fallbackSlug || "");
-  const priceNum = Number(dest.price_from);
-  const detailsHref = dest.view_all_url || `#activities-${encodeURIComponent(anchorSlug)}`;
+  const cleanSlug = normalizeLocationSlug(meta.slug || meta.locationkeyword || fallbackSlug || "");
+  const location = meta.location || fallbackLocation || cleanSlug;
+  const title = meta.title || meta.locationtitle || (location ? `Explore ${location}` : "Featured Destination");
+  const description = meta.description || meta.locationdescription || "";
+  const readMoreText = meta.readmore || meta.read_more || (location ? `Read more about ${location}` : "Read more");
+  const priceText =
+    meta.priceLabel ||
+    meta.price_label ||
+    meta.startingPriceDescription ||
+    (Number(meta.price_from) > 0 ? `from $${Number(meta.price_from)} per night` : "");
+  const detailsHref = meta.view_all_url || `#activities-${encodeURIComponent(cleanSlug)}`;
+  const rawImg = meta.imgurl || meta.image_url || "";
+  const caption = meta.imgtitle || meta.caption || "";
 
   if (heroTitle) heroTitle.textContent = title;
   if (heroDesc) heroDesc.textContent = description;
-  if (heroPrice) {
-    heroPrice.textContent = Number.isFinite(priceNum) && priceNum > 0 ? `from $${priceNum} per night` : "";
-  }
+  if (heroPrice) heroPrice.textContent = priceText;
   if (heroCta) {
     heroCta.textContent = "See Details";
     heroCta.href = detailsHref;
   }
   if (heroReadMore) {
-    heroReadMore.textContent = `Read more about ${location || "this destination"}`;
+    heroReadMore.textContent = readMoreText;
     heroReadMore.href = detailsHref;
   }
 
   if (slideEl) {
     const imgEl = slideEl.querySelector("img");
-    if (imgEl) {
+    if (imgEl && rawImg) {
       imgEl.onerror = () => {
         imgEl.onerror = null;
         imgEl.src = FALLBACK_IMG;
       };
-      imgEl.src = buildImageServiceUrl(activeBase, dest.image_url, "1920x775", FALLBACK_IMG);
-      imgEl.alt = `Vacation Rentals in ${location}`;
+      imgEl.src = resolveAssetOrCdnUrl(activeBase, rawImg, "1920x775", FALLBACK_IMG);
+      if (caption) imgEl.alt = caption;
     }
     const captionEl = slideEl.querySelector(".overlay-text h5");
-    if (captionEl && dest.caption) {
-      captionEl.textContent = dest.caption;
+    if (captionEl && caption) {
+      captionEl.textContent = caption;
     }
   }
 }
@@ -151,7 +179,7 @@ function renderActivities(activities, fallbackLocation = "", viewAllURL = "", ac
     .map((item) => {
       const title = item.title || item.name || "Featured Property";
       const location = item.location || fallbackLocation;
-      const imageUrl = buildImageServiceUrl(
+      const imageUrl = resolveAssetOrCdnUrl(
         activeBase,
         item.feature_image || item.image_url,
         "400x260",
@@ -237,12 +265,17 @@ async function loadDestinationAndActivities(slug, locationLabel = "", activeSlid
   const cacheKey = normalizeLocationSlug(slug);
   if (!cacheKey) return;
 
+  const seedMeta = seedMetaBySlug.get(cacheKey) || null;
+  if (seedMeta) {
+    applySeedOrHeroData(seedMeta, activeSlide, cacheKey, locationLabel);
+  }
+
   if (destinationCache.has(cacheKey)) {
     const cached = destinationCache.get(cacheKey);
     const loc = cached.location || locationLabel;
     const base = cached.imageServiceUrl || imageServiceBase;
-    if (cached.destination) {
-      applyHeroFromAPI(cached.destination, activeSlide, cacheKey, loc, base);
+    if (seedMeta) {
+      applySeedOrHeroData({ ...seedMeta, view_all_url: cached.viewAllURL }, activeSlide, cacheKey, loc, base);
     }
     renderActivities(cached.activities, loc, cached.viewAllURL, base);
     return;
@@ -286,8 +319,8 @@ async function loadDestinationAndActivities(slug, locationLabel = "", activeSlid
       imageServiceUrl: resolvedImageBase,
     });
 
-    if (destinationData) {
-      applyHeroFromAPI(destinationData, activeSlide, cacheKey, resolvedLocation, resolvedImageBase);
+    if (seedMeta) {
+      applySeedOrHeroData({ ...seedMeta, view_all_url: viewAllURL }, activeSlide, cacheKey, resolvedLocation, resolvedImageBase);
     }
     renderActivities(activities, resolvedLocation, viewAllURL, resolvedImageBase);
   } catch (err) {
@@ -305,32 +338,133 @@ function scheduleDestinationLoad(slug, locationLabel = "", activeSlide = null) {
 
 function onHeroSlideChange(activeSlide) {
   if (!activeSlide) return;
-  const { slug, title, description, location, price } = activeSlide.dataset;
+  const { slug, title, description, location, readmore, priceLabel, imgurl, imgtitle } = activeSlide.dataset;
   const cleanSlug = normalizeLocationSlug(slug);
 
-  if (heroTitle && title) heroTitle.textContent = title;
-  if (heroDesc && description) heroDesc.textContent = description;
-  if (heroPrice) {
-    heroPrice.textContent = price && Number(price) > 0 ? `from $${price} per night` : "";
-  }
-  if (heroCta) {
-    heroCta.href = `#activities-${encodeURIComponent(cleanSlug)}`;
-  }
-  if (heroReadMore) {
-    heroReadMore.textContent = `Read more about ${location || "this destination"}`;
-    heroReadMore.href = `#activities-${encodeURIComponent(cleanSlug)}`;
-  }
+  applySeedOrHeroData(
+    {
+      slug: cleanSlug,
+      title,
+      description,
+      location,
+      readmore,
+      priceLabel,
+      imgurl,
+      imgtitle,
+    },
+    activeSlide,
+    cleanSlug,
+    location || ""
+  );
 
   scheduleDestinationLoad(cleanSlug, location || "", activeSlide);
 }
 
-const heroSliderEl = document.getElementById("js-hero-slider");
-createSlider(heroSliderEl, {
-  wrap: true,
-  onSlideChange: (_, activeSlide) => onHeroSlideChange(activeSlide),
-});
+function rebuildHeroSlidesFromSeeds(shuffledSeeds) {
+  if (!heroTrack || !Array.isArray(shuffledSeeds) || shuffledSeeds.length === 0) return;
 
-const initialSlide = heroSliderEl?.querySelector("[data-slider-slide]");
-if (initialSlide?.dataset.slug) {
-  loadDestinationAndActivities(initialSlide.dataset.slug, initialSlide.dataset.location || "", initialSlide);
+  heroTrack.innerHTML = shuffledSeeds
+    .map((item, idx) => {
+      const slug = normalizeLocationSlug(item.locationkeyword);
+      const locLabel = (item.readmore || "").replace(/^Read more about\s+/i, "") || slug;
+      const imgSrc = resolveAssetOrCdnUrl(imageServiceBase, item.imgurl, "1920x775", FALLBACK_IMG);
+
+      seedMetaBySlug.set(slug, {
+        ...item,
+        slug,
+        location: locLabel,
+      });
+
+      return `
+        <article
+          class="carousel--item"
+          data-slider-slide
+          data-slug="${escapeHTML(slug)}"
+          data-title="${escapeHTML(item.locationtitle)}"
+          data-description="${escapeHTML(item.locationdescription)}"
+          data-location="${escapeHTML(locLabel)}"
+          data-readmore="${escapeHTML(item.readmore)}"
+          data-price-label="${escapeHTML(item.startingPriceDescription)}"
+          data-imgurl="${escapeHTML(item.imgurl)}"
+          data-imgtitle="${escapeHTML(item.imgtitle)}">
+          <img
+            src="${escapeHTML(imgSrc)}"
+            alt="${escapeHTML(item.imgtitle || locLabel)}"
+            loading="${idx === 0 ? "eager" : "lazy"}"
+            onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" />
+          <div class="overlay"></div>
+          ${
+            item.imgtitle
+              ? `<div class="overlay-text"><h5>${escapeHTML(item.imgtitle)}</h5></div>`
+              : ""
+          }
+        </article>
+      `;
+    })
+    .join("");
+
+  if (heroDots) {
+    heroDots.innerHTML = shuffledSeeds
+      .map(
+        (item, idx) =>
+          `<button type="button" class="dot ${idx === 0 ? "is-active" : ""}" data-slider-dot="${idx}" aria-label="Go to ${escapeHTML(item.locationtitle || item.locationkeyword)}"></button>`
+      )
+      .join("");
+  }
 }
+
+async function initInitialShuffledUI() {
+  try {
+    const res = await fetch("/static/location_destinations.json", { cache: "no-store" });
+    if (res.ok) {
+      const jsonData = await res.json();
+      if (Array.isArray(jsonData) && jsonData.length > 0) {
+        const shuffled = shuffleArray(jsonData);
+        rebuildHeroSlidesFromSeeds(shuffled);
+      }
+    }
+  } catch (_) {
+    // Fall back to server-shuffled DOM slides if JSON fetch is skipped or offline
+  }
+
+  if (seedMetaBySlug.size === 0 && heroTrack) {
+    heroTrack.querySelectorAll("[data-slider-slide]").forEach((slideEl) => {
+      const slug = normalizeLocationSlug(slideEl.dataset.slug);
+      if (slug) {
+        seedMetaBySlug.set(slug, {
+          slug,
+          locationkeyword: slug,
+          locationtitle: slideEl.dataset.title,
+          locationdescription: slideEl.dataset.description,
+          location: slideEl.dataset.location,
+          readmore: slideEl.dataset.readmore,
+          startingPriceDescription: slideEl.dataset.priceLabel,
+          imgurl: slideEl.dataset.imgurl,
+          imgtitle: slideEl.dataset.imgtitle,
+        });
+      }
+    });
+  }
+
+  if (heroSliderInstance) {
+    heroSliderInstance.destroy();
+  }
+  heroSliderInstance = createSlider(heroSliderEl, {
+    wrap: true,
+    onSlideChange: (_, activeSlide) => onHeroSlideChange(activeSlide),
+  });
+
+  const firstSlide = heroSliderEl?.querySelector("[data-slider-slide]");
+  if (firstSlide) {
+    const firstSlug = normalizeLocationSlug(firstSlide.dataset.slug);
+    const firstMeta = seedMetaBySlug.get(firstSlug);
+    if (firstMeta) {
+      applySeedOrHeroData(firstMeta, firstSlide, firstSlug, firstMeta.location || "");
+    }
+    if (firstSlug) {
+      loadDestinationAndActivities(firstSlug, firstSlide.dataset.location || "", firstSlide);
+    }
+  }
+}
+
+initInitialShuffledUI();

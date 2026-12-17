@@ -23,13 +23,9 @@ var (
 // Unlimited destination keywords resolved from TravelAPI.
 var DefaultDestinationKeywords = []string{
 	"destin",
-	"wellington",
 	"gatlinburg",
-	"berlin",
-	"dubai",
 	"montevideo",
 	"kuala-lumpur",
-	"rome",
 	"tokyo",
 	"barcelona",
 }

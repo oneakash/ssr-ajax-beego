@@ -37,13 +37,13 @@
                 class="read-more-link"
                 href="#activities-{{.InitialDest.Slug}}"
                 id="js-hero-readmore">
-                Read more about {{.InitialDest.Location}}
+                {{if .InitialDest.ReadMore}}{{.InitialDest.ReadMore}}{{else}}Read more about {{.InitialDest.Location}}{{end}}
               </a>
             </div>
 
             <div class="hero-price-row">
               <h5 class="rate" id="js-hero-price">
-                {{if .InitialDest.PriceFrom}}from ${{.InitialDest.PriceFrom}} per night{{end}}
+                {{if .InitialDest.PriceLabel}}{{.InitialDest.PriceLabel}}{{else if .InitialDest.PriceFrom}}from ${{.InitialDest.PriceFrom}} per night{{end}}
               </h5>
               <a
                 target="_blank"
@@ -69,9 +69,6 @@
           <div class="slide-area">
             <div class="slides" data-slider-track>
               {{range $idx, $dest := $.Destinations}}
-              {{$base := $.ImageServiceUrl}}
-              {{$size := "1920x775"}}
-              {{$img := $dest.ImageURL}}
               <article
                 class="carousel--item"
                 data-slider-slide
@@ -79,11 +76,15 @@
                 data-title="{{$dest.Title}}"
                 data-description="{{$dest.Description}}"
                 data-location="{{$dest.Location}}"
-                data-price="{{$dest.PriceFrom}}">
+                data-readmore="{{$dest.ReadMore}}"
+                data-price-label="{{$dest.PriceLabel}}"
+                data-price="{{$dest.PriceFrom}}"
+                data-imgurl="{{$dest.ImageURL}}"
+                data-imgtitle="{{$dest.Caption}}">
                 <img
+                  src="{{$dest.ImageURL}}"
+                  alt="{{$dest.Caption}}"
                   loading="{{if eq $idx 0}}eager{{else}}lazy{{end}}"
-                  alt="Vacation Rentals in {{$dest.Location}}"
-                  src="{{if and $base $img}}{{if hasSuffix (lower $img) "jpg"}}{{$base}}/{{$size}}/{{$img}}{{else}}{{$base}}/jpg/{{$size}}/{{$img}}{{end}}{{else}}{{if $img}}{{$img}}{{else}}/static/img/placeholder.jpg{{end}}{{end}}"
                   onerror="this.onerror=null;this.src='/static/img/placeholder.jpg';" />
                 <div class="overlay"></div>
                 {{if $dest.Caption}}

@@ -4,11 +4,23 @@ type ErrorResponse struct {
 	Error string `json:"error"`
 }
 
+type LocationSeedItem struct {
+	LocationKeyword        string `json:"locationkeyword"`
+	LocationTitle          string `json:"locationtitle"`
+	LocationDescription    string `json:"locationdescription"`
+	ReadMore               string `json:"readmore"`
+	StartingPriceDescription string `json:"startingPriceDescription"`
+	ImgURL                 string `json:"imgurl"`
+	ImgTitle               string `json:"imgtitle"`
+}
+
 type Destination struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Location    string `json:"location"`
 	Slug        string `json:"slug"`
+	ReadMore    string `json:"read_more,omitempty"`
+	PriceLabel  string `json:"price_label,omitempty"`
 	ViewAllURL  string `json:"view_all_url,omitempty"`
 	PriceFrom   int    `json:"price_from,omitempty"`
 	ImageURL    string `json:"image_url"`
@@ -85,6 +97,7 @@ type UpstreamPropertyItem struct {
 }
 
 // --- API response returned to the frontend ---
+
 type ActivityItem struct {
 	ID           string   `json:"id"`
 	Title        string   `json:"title"`

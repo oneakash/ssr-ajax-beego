@@ -1,0 +1,92 @@
+[
+  {
+    "locationkeyword": "destin",
+    "locationtitle": "discover the emerald waters of destin",
+    "locationdescription": "Destin is a beautiful Gulf Coast destination known for its white-sand beaches, emerald-green water, fishing charters, and relaxed seaside atmosphere. Spend your days by the shore, explore the harbor, or enjoy fresh seafood with a waterfront view.",
+    "readmore": "Read more about Destin",
+    "startingPriceDescription": "from ৳6,504 per night",
+    "imgurl": "static/img/destin.jpg",
+    "imgtitle": "White-sand beaches and emerald-green waters along the coast of Destin"
+  },
+  {
+    "locationkeyword": "wellington",
+    "locationtitle": "experience the creative spirit of wellington",
+    "locationdescription": "Wellington pairs a lively arts and café scene with a dramatic waterfront and rolling green hills. Explore its museums, ride the cable car, discover local food, and take in sweeping views from the surrounding viewpoints.",
+    "readmore": "Read more about Wellington",
+    "startingPriceDescription": "from ৳2,504 per night",
+    "imgurl": "static/img/wellington.jpg",
+    "imgtitle": "Wellington waterfront framed by green hills and a beautiful harbour"
+  },
+  {
+    "locationkeyword": "gatlinburg",
+    "locationtitle": "find your mountain escape in gatlinburg",
+    "locationdescription": "Set beside the Great Smoky Mountains, Gatlinburg is a welcoming base for scenic drives, forest trails, mountain views, and cosy cabin stays. Enjoy family attractions in town or head outdoors to explore one of America's most beautiful natural areas.",
+    "readmore": "Read more about Gatlinburg",
+    "startingPriceDescription": "from ৳5,538 per night",
+    "imgurl": "static/img/gatlinburg.jpg",
+    "imgtitle": "A peaceful mountain landscape in the Great Smoky Mountains near Gatlinburg"
+  },
+  {
+    "locationkeyword": "berlin",
+    "locationtitle": "explore berlin's history & modern culture",
+    "locationdescription": "Berlin is a city of contrasts, where important historic landmarks sit alongside contemporary galleries, creative neighbourhoods, and an energetic food scene. Visit the Brandenburg Gate, explore Museum Island, and experience the city's distinctive nightlife.",
+    "readmore": "Read more about Berlin",
+    "startingPriceDescription": "from ৳1,574 per night",
+    "imgurl": "static/img/berlin.jpg",
+    "imgtitle": "Berlin cityscape featuring the iconic Brandenburg Gate"
+  },
+  {
+    "locationkeyword": "dubai",
+    "locationtitle": "discover dubai's dazzling skyline & desert",
+    "locationdescription": "Dubai combines futuristic architecture and world-class shopping with traditional souks, golden desert landscapes, and a lively waterfront. Admire the skyline, explore historic districts, or take a desert excursion beyond the city.",
+    "readmore": "Read more about Dubai",
+    "startingPriceDescription": "from ৳8,504 per night",
+    "imgurl": "static/img/dubai.jpg",
+    "imgtitle": "Dubai skyline rising above the city with the Burj Khalifa"
+  },
+  {
+    "locationkeyword": "montevideo",
+    "locationtitle": "enjoy the coastal charm of montevideo",
+    "locationdescription": "Uruguay's capital offers a relaxed blend of seaside promenades, historic streets, leafy neighbourhoods, and a rich café culture. Walk along the Rambla, explore Ciudad Vieja, and sample local favourites in the city's traditional markets.",
+    "readmore": "Read more about Montevideo",
+    "startingPriceDescription": "from ৳3,593 per night",
+    "imgurl": "static/img/montevideo.jpg",
+    "imgtitle": "Montevideo's coastal Rambla stretching beside the Rio de la Plata"
+  },
+  {
+    "locationkeyword": "kuala-lumpur",
+    "locationtitle": "see kuala lumpur's iconic cityscape",
+    "locationdescription": "Kuala Lumpur is a vibrant mix of modern skyscrapers, historic architecture, lively markets, and diverse food traditions. See the Petronas Twin Towers, visit colourful temples, and discover the flavours of Malaysia across the city's neighbourhoods.",
+    "readmore": "Read more about Kuala Lumpur",
+    "startingPriceDescription": "from ৳4,594 per night",
+    "imgurl": "static/img/kuala-lumpur.jpg",
+    "imgtitle": "The illuminated Petronas Twin Towers rising above Kuala Lumpur"
+  },
+  {
+    "locationkeyword": "rome",
+    "locationtitle": "step into the timeless streets of rome",
+    "locationdescription": "Rome is filled with ancient wonders, grand piazzas, charming lanes, and unforgettable Italian food. Explore the Colosseum and Roman Forum, toss a coin at the Trevi Fountain, and take time to enjoy the city's lively neighbourhoods.",
+    "readmore": "Read more about Rome",
+    "startingPriceDescription": "from ৳2,534 per night",
+    "imgurl": "static/img/rome.jpg",
+    "imgtitle": "The Colosseum, one of Rome's most recognisable ancient landmarks"
+  },
+  {
+    "locationkeyword": "tokyo",
+    "locationtitle": "take in tokyo's tech & towers",
+    "locationdescription": "Tokyo is a bustling metropolis with a unique blend of traditional and modern culture. Discover historic temples, lively nightlife, exceptional food, and endless shopping, from department stores to small neighbourhood boutiques.",
+    "readmore": "Read more about Tokyo",
+    "startingPriceDescription": "from ৳8,534 per night",
+    "imgurl": "static/img/tokyo.jpg",
+    "imgtitle": "The night is alive with neon lights in Tokyo city that never sleeps (Tokyo, JP)"
+  },
+  {
+    "locationkeyword": "barcelona",
+    "locationtitle": "fall for barcelona's art & mediterranean charm",
+    "locationdescription": "Barcelona blends remarkable architecture, Mediterranean beaches, lively markets, and a welcoming street culture. Admire Gaudí's masterpieces, wander through the Gothic Quarter, and enjoy tapas and seaside views.",
+    "readmore": "Read more about Barcelona",
+    "startingPriceDescription": "from ৳2,532 per night",
+    "imgurl": "static/img/barcelona.jpg",
+    "imgtitle": "Barcelona's colourful architecture and Mediterranean city atmosphere"
+  }
+]

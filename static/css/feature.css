@@ -250,7 +250,6 @@ body {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
-  transform: none !important;
 }
 
 .property-tile {
@@ -400,11 +399,27 @@ body {
     right: 14px;
   }
 
+  .tiles-viewport {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+  }
+
   .tiles-grid {
     display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
     gap: 0;
-    transition: transform 0.35s ease;
-    transform: none;
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.3s ease;
+    will-change: transform;
+  }
+
+  .tiles-grid > .property-tile {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 100%;
   }
 
   .property-tile {

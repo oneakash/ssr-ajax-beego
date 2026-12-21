@@ -403,3 +403,16 @@ func (tc *TravelClient) getJSON(ctx context.Context, targetURL string, out any) 
 
 	return nil
 }
+
+func NewTravelClientForTest(baseURL, origin string, timeout time.Duration, httpClient *http.Client) *TravelClient {
+	client := httpClient
+	if client == nil {
+		client = &http.Client{Timeout: timeout}
+	}
+	return &TravelClient{
+		baseURL:    strings.TrimRight(baseURL, "/"),
+		origin:     origin,
+		timeout:    timeout,
+		httpClient: client,
+	}
+}

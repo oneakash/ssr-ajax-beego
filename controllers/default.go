@@ -8,11 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/beego/beego/v2/server/web"
 	"rbo-feature-slider/config"
 	"rbo-feature-slider/middleware"
 	"rbo-feature-slider/models"
 	"rbo-feature-slider/services"
+
+	"github.com/beego/beego/v2/server/web"
 )
 
 type MainController struct {
@@ -89,7 +90,10 @@ func seedsToDestinations(seeds []models.LocationSeedItem) ([]models.Destination,
 func (c *MainController) Get() {
 	apiKey, _ := web.AppConfig.String("api_key")
 
-	imageServiceURL := strings.TrimRight(web.AppConfig.DefaultString("API::image_service_url", config.DefaultImageServiceURL), "/")
+	imageServiceURL := strings.TrimRight(
+		web.AppConfig.DefaultString("API::image_service_url", config.DefaultImageServiceURL),
+		"/",
+	)
 	if fromCtx, ok := c.Ctx.Input.GetData(middleware.ContextKeyImageServiceURL).(string); ok && fromCtx != "" {
 		imageServiceURL = strings.TrimRight(fromCtx, "/")
 	}
@@ -98,42 +102,12 @@ func (c *MainController) Get() {
 	seeds, err := loadAndShuffleSeeds(seedPath)
 
 	var destinations []models.Destination
-	var keywords []string
-
 	if err == nil && len(seeds) > 0 {
-		destinations, keywords = seedsToDestinations(seeds)
+		destinations, _ = seedsToDestinations(seeds)
+	} else if fallbackCatalog, catErr := pageTravelClient.FetchCatalogAsync(c.Ctx.Request.Context(), services.DefaultDestinationKeywords); catErr == nil {
+		destinations = fallbackCatalog
 	} else {
-		fallbackCatalog, catErr := pageTravelClient.FetchCatalogAsync(c.Ctx.Request.Context(), services.DefaultDestinationKeywords)
-		if catErr == nil {
-			destinations = fallbackCatalog
-			for _, d := range fallbackCatalog {
-				if d.Slug != "" {
-					keywords = append(keywords, d.Slug)
-				}
-			}
-		} else {
-			destinations = []models.Destination{}
-		}
-	}
-
-	// Enrich with live property counts/pricing if available without losing shuffled seed content
-	if len(keywords) > 0 {
-		if liveCatalog, liveErr := pageTravelClient.FetchCatalogAsync(c.Ctx.Request.Context(), keywords); liveErr == nil {
-			bySlug := make(map[string]models.Destination, len(liveCatalog))
-			for _, item := range liveCatalog {
-				bySlug[strings.ToLower(item.Slug)] = item
-			}
-			for i := range destinations {
-				if liveItem, ok := bySlug[strings.ToLower(destinations[i].Slug)]; ok {
-					if liveItem.PriceFrom > 0 {
-						destinations[i].PriceFrom = liveItem.PriceFrom
-					}
-					if liveItem.ViewAllURL != "" {
-						destinations[i].ViewAllURL = liveItem.ViewAllURL
-					}
-				}
-			}
-		}
+		destinations = []models.Destination{}
 	}
 
 	c.Data["PageTitle"] = "Featured Vacation Destinations | Rent By Owner"

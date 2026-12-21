@@ -10,21 +10,16 @@ const heroPrice = document.getElementById("js-hero-price");
 const heroCta = document.getElementById("js-hero-cta");
 const heroReadMore = document.getElementById("js-hero-readmore");
 const heroSliderEl = document.getElementById("js-hero-slider");
-const heroTrack = heroSliderEl?.querySelector("[data-slider-track]");
-const heroDots = heroSliderEl?.querySelector("[data-slider-dots]");
 
 const tilesSliderEl = document.getElementById("js-tiles-slider");
 const tilesTrack = document.getElementById("js-tiles-track");
 
-const FALLBACK_IMG =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='360' viewBox='0 0 600 360'%3E%3Crect width='600' height='360' fill='%230e4756'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='20'%3EVacation Stay%3C/text%3E%3C/svg%3E";
+const FALLBACK_IMG = "/static/img/placeholder.jpg";
 
 const destinationCache = new Map();
-const seedMetaBySlug = new Map();
 let debounceTimer = null;
 let activeFetchController = null;
 let mobileTilesSlider = null;
-let heroSliderInstance = null;
 
 function escapeHTML(str) {
   return String(str ?? "")
@@ -33,15 +28,6 @@ function escapeHTML(str) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-}
-
-function shuffleArray(items) {
-  const arr = [...items];
-  for (let i = arr.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
 }
 
 function normalizeLocationSlug(rawSlug) {
@@ -116,26 +102,23 @@ function ensureViewAllLink(viewAllURL, locationLabel) {
   `;
 }
 
-function applySeedOrHeroData(meta, slideEl, fallbackSlug, fallbackLocation, activeBase = imageServiceBase) {
+function applySlideMeta(meta, slideEl, fallbackSlug, fallbackLocation) {
   if (!meta || typeof meta !== "object") return;
 
-  const cleanSlug = normalizeLocationSlug(meta.slug || meta.locationkeyword || fallbackSlug || "");
+  const cleanSlug = normalizeLocationSlug(meta.slug || fallbackSlug || "");
   const location = meta.location || fallbackLocation || cleanSlug;
-  const title = meta.title || meta.locationtitle || (location ? `Explore ${location}` : "Featured Destination");
-  const description = meta.description || meta.locationdescription || "";
+  const title = meta.title || (location ? `Explore ${location}` : "Featured Destination");
+  const description = meta.description || "";
   const readMoreText = meta.readmore || meta.read_more || (location ? `Read more about ${location}` : "Read more");
   const priceText =
     meta.priceLabel ||
     meta.price_label ||
-    meta.startingPriceDescription ||
-    (Number(meta.price_from) > 0 ? `from $${Number(meta.price_from)} per night` : "");
+    (Number(meta.price) > 0 ? `from $${Number(meta.price)} per night` : "");
   const detailsHref = meta.view_all_url || `#activities-${encodeURIComponent(cleanSlug)}`;
-  const rawImg = meta.imgurl || meta.image_url || "";
-  const caption = meta.imgtitle || meta.caption || "";
 
-  if (heroTitle) heroTitle.textContent = title;
-  if (heroDesc) heroDesc.textContent = description;
-  if (heroPrice) heroPrice.textContent = priceText;
+  if (heroTitle && title) heroTitle.textContent = title;
+  if (heroDesc && description) heroDesc.textContent = description;
+  if (heroPrice && priceText) heroPrice.textContent = priceText;
   if (heroCta) {
     heroCta.textContent = "See Details";
     heroCta.href = detailsHref;
@@ -146,18 +129,9 @@ function applySeedOrHeroData(meta, slideEl, fallbackSlug, fallbackLocation, acti
   }
 
   if (slideEl) {
-    const imgEl = slideEl.querySelector("img");
-    if (imgEl && rawImg) {
-      imgEl.onerror = () => {
-        imgEl.onerror = null;
-        imgEl.src = FALLBACK_IMG;
-      };
-      imgEl.src = resolveAssetOrCdnUrl(activeBase, rawImg, "1920x775", FALLBACK_IMG);
-      if (caption) imgEl.alt = caption;
-    }
     const captionEl = slideEl.querySelector(".overlay-text h5");
-    if (captionEl && caption) {
-      captionEl.textContent = caption;
+    if (captionEl && meta.imgtitle) {
+      captionEl.textContent = meta.imgtitle;
     }
   }
 }
@@ -265,18 +239,11 @@ async function loadDestinationAndActivities(slug, locationLabel = "", activeSlid
   const cacheKey = normalizeLocationSlug(slug);
   if (!cacheKey) return;
 
-  const seedMeta = seedMetaBySlug.get(cacheKey) || null;
-  if (seedMeta) {
-    applySeedOrHeroData(seedMeta, activeSlide, cacheKey, locationLabel);
-  }
-
   if (destinationCache.has(cacheKey)) {
     const cached = destinationCache.get(cacheKey);
     const loc = cached.location || locationLabel;
     const base = cached.imageServiceUrl || imageServiceBase;
-    if (seedMeta) {
-      applySeedOrHeroData({ ...seedMeta, view_all_url: cached.viewAllURL }, activeSlide, cacheKey, loc, base);
-    }
+    applySlideMeta({ ...cached.slideMeta, view_all_url: cached.viewAllURL }, activeSlide, cacheKey, loc);
     renderActivities(cached.activities, loc, cached.viewAllURL, base);
     return;
   }
@@ -289,7 +256,7 @@ async function loadDestinationAndActivities(slug, locationLabel = "", activeSlid
   renderShimmer();
 
   try {
-    const endpoint = `/api/v1/get-activities/${encodeURIComponent(cacheKey)}`;
+    const endpoint = `/api/v1/destination-properties/${encodeURIComponent(cacheKey)}`;
     const response = await fetch(endpoint, {
       method: "GET",
       headers: {
@@ -301,7 +268,7 @@ async function loadDestinationAndActivities(slug, locationLabel = "", activeSlid
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      renderError(payload.error || payload.message || "Unable to load destination data.");
+      renderError(payload.error || payload.message || "Unable to load destination properties.");
       return;
     }
 
@@ -310,18 +277,17 @@ async function loadDestinationAndActivities(slug, locationLabel = "", activeSlid
     const resolvedLocation = destinationData?.location || payload.location || locationLabel;
     const viewAllURL = payload.view_all_url || destinationData?.view_all_url || "";
     const resolvedImageBase = (payload.image_service_url || imageServiceBase).trim().replace(/\/+$/, "");
+    const slideMeta = activeSlide ? { ...activeSlide.dataset, slug: cacheKey } : { slug: cacheKey };
 
     destinationCache.set(cacheKey, {
-      destination: destinationData,
+      slideMeta,
       activities,
       location: resolvedLocation,
       viewAllURL,
       imageServiceUrl: resolvedImageBase,
     });
 
-    if (seedMeta) {
-      applySeedOrHeroData({ ...seedMeta, view_all_url: viewAllURL }, activeSlide, cacheKey, resolvedLocation, resolvedImageBase);
-    }
+    applySlideMeta({ ...slideMeta, view_all_url: viewAllURL }, activeSlide, cacheKey, resolvedLocation);
     renderActivities(activities, resolvedLocation, viewAllURL, resolvedImageBase);
   } catch (err) {
     if (err.name === "AbortError") return;
@@ -338,133 +304,19 @@ function scheduleDestinationLoad(slug, locationLabel = "", activeSlide = null) {
 
 function onHeroSlideChange(activeSlide) {
   if (!activeSlide) return;
-  const { slug, title, description, location, readmore, priceLabel, imgurl, imgtitle } = activeSlide.dataset;
-  const cleanSlug = normalizeLocationSlug(slug);
-
-  applySeedOrHeroData(
-    {
-      slug: cleanSlug,
-      title,
-      description,
-      location,
-      readmore,
-      priceLabel,
-      imgurl,
-      imgtitle,
-    },
-    activeSlide,
-    cleanSlug,
-    location || ""
-  );
-
-  scheduleDestinationLoad(cleanSlug, location || "", activeSlide);
+  const cleanSlug = normalizeLocationSlug(activeSlide.dataset.slug);
+  applySlideMeta(activeSlide.dataset, activeSlide, cleanSlug, activeSlide.dataset.location || "");
+  scheduleDestinationLoad(cleanSlug, activeSlide.dataset.location || "", activeSlide);
 }
 
-function rebuildHeroSlidesFromSeeds(shuffledSeeds) {
-  if (!heroTrack || !Array.isArray(shuffledSeeds) || shuffledSeeds.length === 0) return;
+createSlider(heroSliderEl, {
+  wrap: true,
+  onSlideChange: (_, activeSlide) => onHeroSlideChange(activeSlide),
+});
 
-  heroTrack.innerHTML = shuffledSeeds
-    .map((item, idx) => {
-      const slug = normalizeLocationSlug(item.locationkeyword);
-      const locLabel = (item.readmore || "").replace(/^Read more about\s+/i, "") || slug;
-      const imgSrc = resolveAssetOrCdnUrl(imageServiceBase, item.imgurl, "1920x775", FALLBACK_IMG);
-
-      seedMetaBySlug.set(slug, {
-        ...item,
-        slug,
-        location: locLabel,
-      });
-
-      return `
-        <article
-          class="carousel--item"
-          data-slider-slide
-          data-slug="${escapeHTML(slug)}"
-          data-title="${escapeHTML(item.locationtitle)}"
-          data-description="${escapeHTML(item.locationdescription)}"
-          data-location="${escapeHTML(locLabel)}"
-          data-readmore="${escapeHTML(item.readmore)}"
-          data-price-label="${escapeHTML(item.startingPriceDescription)}"
-          data-imgurl="${escapeHTML(item.imgurl)}"
-          data-imgtitle="${escapeHTML(item.imgtitle)}">
-          <img
-            src="${escapeHTML(imgSrc)}"
-            alt="${escapeHTML(item.imgtitle || locLabel)}"
-            loading="${idx === 0 ? "eager" : "lazy"}"
-            onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" />
-          <div class="overlay"></div>
-          ${
-            item.imgtitle
-              ? `<div class="overlay-text"><h5>${escapeHTML(item.imgtitle)}</h5></div>`
-              : ""
-          }
-        </article>
-      `;
-    })
-    .join("");
-
-  if (heroDots) {
-    heroDots.innerHTML = shuffledSeeds
-      .map(
-        (item, idx) =>
-          `<button type="button" class="dot ${idx === 0 ? "is-active" : ""}" data-slider-dot="${idx}" aria-label="Go to ${escapeHTML(item.locationtitle || item.locationkeyword)}"></button>`
-      )
-      .join("");
-  }
+const initialSlide = heroSliderEl?.querySelector("[data-slider-slide]");
+if (initialSlide?.dataset.slug) {
+  const initialSlug = normalizeLocationSlug(initialSlide.dataset.slug);
+  applySlideMeta(initialSlide.dataset, initialSlide, initialSlug, initialSlide.dataset.location || "");
+  loadDestinationAndActivities(initialSlug, initialSlide.dataset.location || "", initialSlide);
 }
-
-async function initInitialShuffledUI() {
-  try {
-    const res = await fetch("/static/location_destinations.json", { cache: "no-store" });
-    if (res.ok) {
-      const jsonData = await res.json();
-      if (Array.isArray(jsonData) && jsonData.length > 0) {
-        const shuffled = shuffleArray(jsonData);
-        rebuildHeroSlidesFromSeeds(shuffled);
-      }
-    }
-  } catch (_) {
-    // Fall back to server-shuffled DOM slides if JSON fetch is skipped or offline
-  }
-
-  if (seedMetaBySlug.size === 0 && heroTrack) {
-    heroTrack.querySelectorAll("[data-slider-slide]").forEach((slideEl) => {
-      const slug = normalizeLocationSlug(slideEl.dataset.slug);
-      if (slug) {
-        seedMetaBySlug.set(slug, {
-          slug,
-          locationkeyword: slug,
-          locationtitle: slideEl.dataset.title,
-          locationdescription: slideEl.dataset.description,
-          location: slideEl.dataset.location,
-          readmore: slideEl.dataset.readmore,
-          startingPriceDescription: slideEl.dataset.priceLabel,
-          imgurl: slideEl.dataset.imgurl,
-          imgtitle: slideEl.dataset.imgtitle,
-        });
-      }
-    });
-  }
-
-  if (heroSliderInstance) {
-    heroSliderInstance.destroy();
-  }
-  heroSliderInstance = createSlider(heroSliderEl, {
-    wrap: true,
-    onSlideChange: (_, activeSlide) => onHeroSlideChange(activeSlide),
-  });
-
-  const firstSlide = heroSliderEl?.querySelector("[data-slider-slide]");
-  if (firstSlide) {
-    const firstSlug = normalizeLocationSlug(firstSlide.dataset.slug);
-    const firstMeta = seedMetaBySlug.get(firstSlug);
-    if (firstMeta) {
-      applySeedOrHeroData(firstMeta, firstSlide, firstSlug, firstMeta.location || "");
-    }
-    if (firstSlug) {
-      loadDestinationAndActivities(firstSlug, firstSlide.dataset.location || "", firstSlide);
-    }
-  }
-}
-
-initInitialShuffledUI();

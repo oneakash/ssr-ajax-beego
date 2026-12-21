@@ -15,6 +15,7 @@ const tilesSliderEl = document.getElementById("js-tiles-slider");
 const tilesTrack = document.getElementById("js-tiles-track");
 
 const FALLBACK_IMG = "/static/img/placeholder.jpg";
+const MAX_TILES_PER_LOCATION = 4;
 
 const destinationCache = new Map();
 let debounceTimer = null;
@@ -63,7 +64,7 @@ function resolveAssetOrCdnUrl(baseUrl, rawPath, size = "400x260", fallback = FAL
 
 function renderShimmer() {
   if (!tilesTrack) return;
-  tilesTrack.innerHTML = Array.from({ length: 4 })
+  tilesTrack.innerHTML = Array.from({ length: MAX_TILES_PER_LOCATION })
     .map(() => `<div class="tile-skeleton" aria-hidden="true"></div>`)
     .join("");
 }
@@ -94,10 +95,9 @@ function ensureViewAllLink(viewAllURL, locationLabel) {
   }
 
   const safeHref = viewAllURL && viewAllURL !== "#" ? viewAllURL : "#";
-  const label = locationLabel ? `VIEW ALL PLACES IN ${locationLabel.toUpperCase()}` : "VIEW ALL PLACES";
   footerBar.innerHTML = `
     <a href="${escapeHTML(safeHref)}" target="_blank" rel="noopener" class="view-all-link">
-      ${escapeHTML(label)}
+      VIEW ALL PLACES
     </a>
   `;
 }
@@ -113,14 +113,14 @@ function applySlideMeta(meta, slideEl, fallbackSlug, fallbackLocation) {
   const priceText =
     meta.priceLabel ||
     meta.price_label ||
-    (Number(meta.price) > 0 ? `from $${Number(meta.price)} per night` : "");
+    (Number(meta.price) > 0 ? `FROM $${Number(meta.price)} PER NIGHT` : "");
   const detailsHref = meta.view_all_url || `#activities-${encodeURIComponent(cleanSlug)}`;
 
   if (heroTitle && title) heroTitle.textContent = title;
   if (heroDesc && description) heroDesc.textContent = description;
   if (heroPrice && priceText) heroPrice.textContent = priceText;
   if (heroCta) {
-    heroCta.textContent = "See Details";
+    heroCta.textContent = "SEE DETAILS";
     heroCta.href = detailsHref;
   }
   if (heroReadMore) {
@@ -139,7 +139,10 @@ function applySlideMeta(meta, slideEl, fallbackSlug, fallbackLocation) {
 function renderActivities(activities, fallbackLocation = "", viewAllURL = "", activeBase = imageServiceBase) {
   if (!tilesTrack) return;
 
-  if (!Array.isArray(activities) || activities.length === 0) {
+  // Always show strictly 4 tiles per location
+  const limited = Array.isArray(activities) ? activities.slice(0, MAX_TILES_PER_LOCATION) : [];
+
+  if (limited.length === 0) {
     tilesTrack.innerHTML = `
       <div class="tiles-status empty">
         <p>No properties found for this destination right now.</p>
@@ -149,7 +152,7 @@ function renderActivities(activities, fallbackLocation = "", viewAllURL = "", ac
     return;
   }
 
-  tilesTrack.innerHTML = activities
+  tilesTrack.innerHTML = limited
     .map((item) => {
       const title = item.title || item.name || "Featured Property";
       const location = item.location || fallbackLocation;
@@ -160,8 +163,8 @@ function renderActivities(activities, fallbackLocation = "", viewAllURL = "", ac
         FALLBACK_IMG
       );
       const href = item.url || "#";
-      const propType = item.property_type || "Vacation Rental";
-      const partnerName = item.partner_name || "Partner";
+      const propType = item.property_type || "Apartment";
+      const partnerName = item.partner_name || "Booking.com";
       const score = Number(item.review_score);
       const reviews = Number(item.reviews_count);
       const beds = Number(item.bedroom);
@@ -171,41 +174,46 @@ function renderActivities(activities, fallbackLocation = "", viewAllURL = "", ac
 
       const specsParts = [];
       if (beds > 0) specsParts.push(`${beds} ${beds === 1 ? "Bedroom" : "Bedrooms"}`);
-      if (baths > 0) specsParts.push(`${baths} ${baths === 1 ? "Bathroom" : "Bathrooms"}`);
+      if (baths > 0) specsParts.push(`${baths} ${baths === 1 ? "Bath" : "Baths"}`);
       if (guests > 0) specsParts.push(`${guests} Guests`);
       const specsText = specsParts.join(" • ");
 
-      const amenities = Array.isArray(item.top_amenities) ? item.top_amenities.slice(0, 3) : [];
+      const amenities = Array.isArray(item.top_amenities) ? item.top_amenities.slice(0, 2) : [];
       const amenitiesHTML =
         amenities.length > 0
           ? `<div class="tile-amenities">${amenities
               .map((a) => `<span class="amenity-pill">${escapeHTML(a)}</span>`)
-              .join("")}</div>`
+              .join("")}<span class="amenity-pill more-pill">…</span></div>`
           : "";
 
       const ratingHTML =
         Number.isFinite(score) && score > 0
-          ? `<div class="tile-rating"><span class="score-badge">${score.toFixed(1)}</span> ${
-              reviews > 0 ? `<span class="review-count">(${reviews} reviews)</span>` : ""
-            }</div>`
+          ? `<div class="tile-rating">
+               <span class="score-badge">${score.toFixed(1)}</span>
+               <span class="score-label">Exceptional</span>
+               ${reviews > 0 ? `<span class="review-count">(${reviews} Reviews)</span>` : ""}
+             </div>`
           : "";
 
       const priceHTML =
         Number.isFinite(priceVal) && priceVal > 0
           ? `<div class="tile-price-block">
                <p class="tile-price">$${priceVal.toFixed(0)} <span>/ night</span></p>
-               <p class="tile-total">7 nights • $${(priceVal * 7).toFixed(0)}</p>
+               <p class="tile-total">7 nights - $${(priceVal * 7).toFixed(0)}</p>
              </div>`
-          : "";
+          : `<div class="tile-price-block"></div>`;
 
       return `
         <article class="property-tile" data-slider-slide>
           <a href="${escapeHTML(href)}" class="tile-link" target="_blank" rel="noopener">
-            <img
-              src="${escapeHTML(imageUrl)}"
-              alt="${escapeHTML(title)}"
-              loading="lazy"
-              onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" />
+            <div class="tile-img-wrap">
+              <img
+                src="${escapeHTML(imageUrl)}"
+                alt="${escapeHTML(title)}"
+                loading="lazy"
+                onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" />
+              <span class="tile-heart" aria-hidden="true">&#9825;</span>
+            </div>
             <div class="tile-body">
               <span class="tile-type">${escapeHTML(propType)}</span>
               <h3 class="tile-title">${escapeHTML(title)}</h3>

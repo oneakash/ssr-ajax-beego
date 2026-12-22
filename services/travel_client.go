@@ -11,8 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/beego/beego/v2/server/web"
+	"rbo-feature-slider/config"
 	"rbo-feature-slider/models"
+
+	"github.com/beego/beego/v2/server/web"
 )
 
 var (
@@ -31,10 +33,11 @@ var DefaultDestinationKeywords = []string{
 }
 
 type TravelClient struct {
-	baseURL    string
-	origin     string
-	timeout    time.Duration
-	httpClient *http.Client
+	baseURL        string
+	origin         string
+	outboundAPIKey string
+	timeout        time.Duration
+	httpClient     *http.Client
 }
 
 type activitiesResult struct {
@@ -48,26 +51,58 @@ type catalogResult struct {
 }
 
 func NewTravelClientFromConfig() *TravelClient {
-	baseURL, _ := web.AppConfig.String("travel_api_base_url")
-	origin, _ := web.AppConfig.String("travel_api_origin")
-	if origin == "" {
-		origin = "varoom.com"
+	cfg, err := config.Load()
+	if err != nil {
+		cfg = config.AppConfig{
+			TravelAPIBase:   config.DefaultTravelAPIBaseURL,
+			TravelAPIOrigin: config.DefaultTravelAPIOrigin,
+			Timeout:         time.Duration(config.DefaultTimeoutSeconds) * time.Second,
+		}
 	}
 
-	timeoutMs, err := web.AppConfig.Int("travel_api_timeout_ms")
-	if err != nil || timeoutMs <= 0 {
-		timeoutMs = 8000
+	if legacyBase, baseErr := web.AppConfig.String("travel_api_base_url"); baseErr == nil && strings.TrimSpace(legacyBase) != "" {
+		cfg.TravelAPIBase = strings.TrimRight(strings.TrimSpace(legacyBase), "/")
+	}
+	if legacyOrigin, originErr := web.AppConfig.String("travel_api_origin"); originErr == nil && strings.TrimSpace(legacyOrigin) != "" {
+		cfg.TravelAPIOrigin = strings.TrimSpace(legacyOrigin)
+	}
+	if timeoutMs, msErr := web.AppConfig.Int("travel_api_timeout_ms"); msErr == nil && timeoutMs > 0 {
+		cfg.Timeout = time.Duration(timeoutMs) * time.Millisecond
 	}
 
-	timeout := time.Duration(timeoutMs) * time.Millisecond
+	outboundKey := strings.TrimSpace(web.AppConfig.DefaultString("TravelAPI::api_key", ""))
+	if outboundKey == "" {
+		outboundKey = strings.TrimSpace(web.AppConfig.DefaultString("travel_api_key", ""))
+	}
+
 	return &TravelClient{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		origin:  origin,
-		timeout: timeout,
+		baseURL:        cfg.TravelAPIBase,
+		origin:         cfg.TravelAPIOrigin,
+		outboundAPIKey: outboundKey,
+		timeout:        cfg.Timeout,
 		httpClient: &http.Client{
-			Timeout: timeout,
+			Timeout: cfg.Timeout,
 		},
 	}
+}
+
+func NewTravelClientForTest(baseURL, origin string, timeout time.Duration, httpClient *http.Client) *TravelClient {
+	client := httpClient
+	if client == nil {
+		client = &http.Client{Timeout: timeout}
+	}
+	return &TravelClient{
+		baseURL:    strings.TrimRight(baseURL, "/"),
+		origin:     origin,
+		timeout:    timeout,
+		httpClient: client,
+	}
+}
+
+func NewTravelClientForTestWithKey(baseURL, origin, outboundKey string, timeout time.Duration, httpClient *http.Client) *TravelClient {
+	tc := NewTravelClientForTest(baseURL, origin, timeout, httpClient)
+	tc.outboundAPIKey = outboundKey
+	return tc
 }
 
 func (tc *TravelClient) FetchCatalogAsync(parentCtx context.Context, keywords []string) ([]models.Destination, error) {
@@ -372,11 +407,25 @@ func buildImageURL(featureImage string) string {
 	if strings.HasPrefix(img, "http://") || strings.HasPrefix(img, "https://") {
 		return img
 	}
-	// Skip opaque/base64-like tokens or invalid paths that fail on imgservice
 	if strings.ContainsAny(img, "=/+") || len(img) > 140 {
 		return ""
 	}
 	return "https://imgservice.varoom.com/400x260/" + img
+}
+
+func (tc *TravelClient) applyOutboundHeaders(req *http.Request) {
+	if req == nil {
+		return
+	}
+	req.Header.Set("Accept", "application/json")
+	if tc.origin != "" {
+		req.Header.Set("Origin", tc.origin)
+		cleanOrigin := strings.TrimPrefix(strings.TrimPrefix(tc.origin, "https://"), "http://")
+		req.Header.Set("Referer", "https://"+cleanOrigin+"/")
+	}
+	if tc.outboundAPIKey != "" {
+		req.Header.Set("X-Api-Key", tc.outboundAPIKey)
+	}
 }
 
 func (tc *TravelClient) getJSON(ctx context.Context, targetURL string, out any) error {
@@ -384,8 +433,7 @@ func (tc *TravelClient) getJSON(ctx context.Context, targetURL string, out any) 
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrUpstreamFailed, err)
 	}
-	req.Header.Set("Origin", tc.origin)
-	req.Header.Set("Accept", "application/json")
+	tc.applyOutboundHeaders(req)
 
 	resp, err := tc.httpClient.Do(req)
 	if err != nil {
@@ -402,17 +450,4 @@ func (tc *TravelClient) getJSON(ctx context.Context, targetURL string, out any) 
 	}
 
 	return nil
-}
-
-func NewTravelClientForTest(baseURL, origin string, timeout time.Duration, httpClient *http.Client) *TravelClient {
-	client := httpClient
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	return &TravelClient{
-		baseURL:    strings.TrimRight(baseURL, "/"),
-		origin:     origin,
-		timeout:    timeout,
-		httpClient: client,
-	}
 }

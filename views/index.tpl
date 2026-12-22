@@ -19,7 +19,6 @@
   <section
     class="feature-area"
     id="js-feature-area"
-    data-api-key="{{.APIKey}}"
     data-image-service-url="{{.ImageServiceUrl}}">
     <div class="feature-area-top">
       <div class="content-area custom-container">

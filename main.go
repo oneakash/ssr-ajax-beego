@@ -1,16 +1,21 @@
 package main
 
 import (
+	"log"
 	"strings"
 
-	"github.com/beego/beego/v2/server/web"
 	"rbo-feature-slider/config"
 	"rbo-feature-slider/middleware"
 	_ "rbo-feature-slider/routers"
+
+	"github.com/beego/beego/v2/server/web"
 )
 
 func main() {
-	config.Load()
+	if _, err := config.Load(); err != nil {
+		log.Fatalf("startup configuration error: %v", err)
+	}
+
 	web.AddFuncMap("lower", strings.ToLower)
 	web.AddFuncMap("hasSuffix", func(s, suffix string) bool {
 		return strings.HasSuffix(strings.ToLower(s), strings.ToLower(suffix))

@@ -3,9 +3,10 @@ package middleware
 import (
 	"strings"
 
-	"github.com/beego/beego/v2/server/web/context"
 	"rbo-feature-slider/config"
 	"rbo-feature-slider/models"
+
+	"github.com/beego/beego/v2/server/web/context"
 )
 
 const (
@@ -13,10 +14,6 @@ const (
 	ContextKeyBuildImageFn    = "BuildListingImageURL"
 )
 
-// BuildListingImageURL constructs:
-//   - {base}/{size}/{featureImage} if featureImage ends with "jpg" (case-insensitive)
-//   - {base}/jpg/{size}/{featureImage} otherwise
-// Returns "" if base or featureImage is empty or invalid.
 func BuildListingImageURL(baseURL, featureImage, size string) string {
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	img := strings.TrimLeft(strings.TrimSpace(featureImage), "/")
@@ -42,18 +39,19 @@ func BuildListingImageURL(baseURL, featureImage, size string) string {
 	return base + "/jpg/" + sz + "/" + img
 }
 
-// ImageServiceMiddleware loads API::image_service_url and attaches image formatting
-// metadata to the request context for controllers and downstream handlers.
 func ImageServiceMiddleware(ctx *context.Context) {
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		cfg = config.AppConfig{
+			ImageServiceURL: config.DefaultImageServiceURL,
+		}
+	}
 	ctx.Input.SetData(ContextKeyImageServiceURL, cfg.ImageServiceURL)
 	ctx.Input.SetData(ContextKeyBuildImageFn, func(featureImage, size string) string {
 		return BuildListingImageURL(cfg.ImageServiceURL, featureImage, size)
 	})
 }
 
-// ApplyImageServiceToActivities enriches activity items and destination hero image
-// using the configured image service base URL and target size.
 func ApplyImageServiceToActivities(baseURL, size string, resp *models.ActivitiesAPIResponse) {
 	if resp == nil {
 		return

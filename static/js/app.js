@@ -268,7 +268,7 @@ async function loadDestinationAndActivities(slug, locationLabel = "", activeSlid
     const response = await fetch(endpoint, {
       method: "GET",
       headers: {
-        "X-Api-Key": apiKey,
+        "X-Requested-With": "XMLHttpRequest",
         Accept: "application/json",
       },
       signal: activeFetchController.signal,

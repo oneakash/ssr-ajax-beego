@@ -1,0 +1,4 @@
+conf/local.conf
+.env
+.conf
+*.local.conf

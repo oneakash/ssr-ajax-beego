@@ -88,12 +88,10 @@ func seedsToDestinations(seeds []models.LocationSeedItem) ([]models.Destination,
 }
 
 func (c *MainController) Get() {
-	apiKey, _ := web.AppConfig.String("api_key")
-
-	imageServiceURL := strings.TrimRight(
-		web.AppConfig.DefaultString("API::image_service_url", config.DefaultImageServiceURL),
-		"/",
-	)
+	imageServiceURL := config.DefaultImageServiceURL
+	if cfg, err := config.Load(); err == nil && cfg.ImageServiceURL != "" {
+		imageServiceURL = cfg.ImageServiceURL
+	}
 	if fromCtx, ok := c.Ctx.Input.GetData(middleware.ContextKeyImageServiceURL).(string); ok && fromCtx != "" {
 		imageServiceURL = strings.TrimRight(fromCtx, "/")
 	}
@@ -115,7 +113,6 @@ func (c *MainController) Get() {
 	if len(destinations) > 0 {
 		c.Data["InitialDest"] = destinations[0]
 	}
-	c.Data["APIKey"] = apiKey
 	c.Data["ImageServiceUrl"] = imageServiceURL
 	c.TplName = "index.tpl"
 }

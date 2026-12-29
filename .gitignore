@@ -2,3 +2,4 @@ conf/local.conf
 .env
 .conf
 *.local.conf
+rbo-feature-slider
